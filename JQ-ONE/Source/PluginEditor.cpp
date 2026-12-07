@@ -1,26 +1,22 @@
 #include "PluginEditor.h"
-
-JQOneAudioProcessorEditor::JQOneAudioProcessorEditor (JQOneAudioProcessor& p)
-    : AudioProcessorEditor (&p), audioProcessor (p)
-{
-    controls = std::make_unique<juce::GenericAudioProcessorEditor> (p);
-    addAndMakeVisible (*controls);
-    setSize (760, 560);
-}
-
-void JQOneAudioProcessorEditor::paint (juce::Graphics& g)
-{
-    g.fillAll (juce::Colour::fromRGB (18, 19, 23));
-    g.setColour (juce::Colour::fromRGB (238, 185, 67));
-    g.setFont (juce::Font (25.0f, juce::Font::bold));
-    g.drawText ("JQ ONE", 22, 12, 180, 34, juce::Justification::centredLeft);
-    g.setColour (juce::Colours::lightgrey);
-    g.setFont (11.0f);
-    g.drawText ("AUDIO TREE  |  PARAMETRIC EQUALIZER", 24, 44, 300, 18, juce::Justification::centredLeft);
-}
-
-void JQOneAudioProcessorEditor::resized()
-{
-    if (controls != nullptr)
-        controls->setBounds (12, 76, getWidth() - 24, getHeight() - 88);
-}
+namespace{juce::String key(int b,const juce::String&s){return "B"+juce::String(b+1)+"_"+s;}const std::array<juce::Colour,8> cols{juce::Colour(0xffef5b62),juce::Colour(0xff55b9e8),juce::Colour(0xffa77cf0),juce::Colour(0xff35d4b0),juce::Colour(0xffffc44d),juce::Colour(0xffed8bce),juce::Colour(0xff8ccf65),juce::Colour(0xffff9860)};}
+class JQOneAudioProcessorEditor::Graph:public juce::Component{
+public:Graph(JQOneAudioProcessorEditor&o):owner(o){}
+ void paint(juce::Graphics&g)override{g.fillAll(juce::Colour(0xff111318));float l=48,r=(float)getWidth()-18,t=16,b=(float)getHeight()-28,w=r-l,h=b-t;
+ auto x=[&](float hz){return l+w*std::log(juce::jlimit(20.0f,20000.0f,hz)/20.0f)/std::log(1000.0f);};
+ auto y=[&](float db){return b-(db+18)/36*h;};
+ g.setColour(juce::Colour(0xff30343d));for(int d=-18;d<=18;d+=6){g.drawHorizontalLine((int)y((float)d),l,r);g.setColour(juce::Colour(0xff999eaa));g.setFont(10);g.drawText(juce::String(d),2,(int)y((float)d)-7,38,14,juce::Justification::centredRight);g.setColour(juce::Colour(0xff30343d));}
+ const float marks[]={20,50,100,200,500,1000,2000,5000,10000,20000};for(float f:marks){float xx=x(f);g.drawVerticalLine((int)xx,t,b);g.setColour(juce::Colour(0xff999eaa));g.setFont(10);g.drawText(f>=1000?juce::String(f/1000)+"k":juce::String((int)f),(int)xx-18,(int)b+5,36,16,juce::Justification::centred);g.setColour(juce::Colour(0xff30343d));}
+ g.setColour(juce::Colour(0xff626875));g.drawHorizontalLine((int)y(0),l,r);
+ juce::Path spec;bool started=false;for(int i=1;i<512;++i){float hz=(float)i*(float)owner.proc.getSampleRate()/2048.0f;if(hz<20||hz>20000)continue;float xx=x(hz), yy=juce::jlimit(t,b,y(owner.proc.getSpectrumValue(i)*90-90));if(!started){spec.startNewSubPath(xx,yy);started=true;}else spec.lineTo(xx,yy);}g.setColour(juce::Colour(0x668b909a));g.strokePath(spec,juce::PathStrokeType(1.2f));
+ juce::Path curve;for(int px=0;px<=(int)w;px+=2){float hz=20*std::pow(1000.0f,(float)px/w),sum=0;for(int i=0;i<8;++i){if(owner.proc.parameters.getRawParameterValue(key(i,"ON"))->load()<.5f)continue;float f=owner.proc.parameters.getRawParameterValue(key(i,"FREQ"))->load(),db=owner.proc.parameters.getRawParameterValue(key(i,"GAIN"))->load(),qv=owner.proc.parameters.getRawParameterValue(key(i,"Q"))->load(),o=std::log2(hz/f);int ty=(int)owner.proc.parameters.getRawParameterValue(key(i,"TYPE"))->load();if(ty==0)sum+=db*std::exp(-.5f*std::pow(o*qv*2,2));else if(ty==3)sum+=db/(1+std::exp(-o*5*qv));else if(ty==4)sum+=db/(1+std::exp(o*5*qv));else if(ty==1)sum-=18/(1+std::exp(o*8));else if(ty==2)sum-=18/(1+std::exp(-o*8));else if(ty==5)sum-=18*std::exp(-.5f*std::pow(o*qv*3,2));else sum+=8*std::exp(-.5f*std::pow(o*qv*2,2));}float xx=l+px,yy=y(juce::jlimit(-18.0f,18.0f,sum));if(px==0)curve.startNewSubPath(xx,yy);else curve.lineTo(xx,yy);}
+ juce::Path fill=curve;fill.lineTo(r,b);fill.lineTo(l,b);fill.closeSubPath();g.setColour(juce::Colour(0x332f9fe8));g.fillPath(fill);g.setColour(juce::Colour(0xffffc44d));g.strokePath(curve,juce::PathStrokeType(2));
+ for(int i=0;i<8;++i){float xx=x(owner.proc.parameters.getRawParameterValue(key(i,"FREQ"))->load()),yy=y(owner.proc.parameters.getRawParameterValue(key(i,"GAIN"))->load());g.setColour(owner.proc.parameters.getRawParameterValue(key(i,"ON"))->load()>.5f?cols[(size_t)i]:juce::Colours::darkgrey);g.fillEllipse(xx-6,yy-6,12,12);if(i==owner.selected){g.setColour(juce::Colours::white);g.drawEllipse(xx-8,yy-8,16,16,1.5f);}}}
+ void mouseDown(const juce::MouseEvent&e)override{moveNode(e.position);}void mouseDrag(const juce::MouseEvent&e)override{moveNode(e.position);}
+private:void moveNode(juce::Point<float>p){float l=48,r=(float)getWidth()-18,t=16,b=(float)getHeight()-28;int best=0;float dist=1e9;for(int i=0;i<8;++i){float f=owner.proc.parameters.getRawParameterValue(key(i,"FREQ"))->load(),d=owner.proc.parameters.getRawParameterValue(key(i,"GAIN"))->load(),xx=l+(r-l)*std::log(f/20)/std::log(1000.0f),yy=b-(d+18)/36*(b-t),dd=p.getDistanceFrom({xx,yy});if(dd<dist){dist=dd;best=i;}}owner.selectBand(best);float f=20*std::pow(1000.0f,juce::jlimit(0.0f,1.0f,(p.x-l)/(r-l))),d=juce::jlimit(-18.0f,18.0f,18-36*(p.y-t)/(b-t));auto*fp=owner.proc.parameters.getParameter(key(best,"FREQ"));auto*gp=owner.proc.parameters.getParameter(key(best,"GAIN"));fp->setValueNotifyingHost(fp->getNormalisableRange().convertTo0to1(f));gp->setValueNotifyingHost(gp->getNormalisableRange().convertTo0to1(d));repaint();}
+ JQOneAudioProcessorEditor&owner;};
+JQOneAudioProcessorEditor::JQOneAudioProcessorEditor(JQOneAudioProcessor&p):AudioProcessorEditor(&p),proc(p){setSize(900,650);graph=std::make_unique<Graph>(*this);addAndMakeVisible(*graph);auto setup=[](juce::Slider&s){s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);s.setTextBoxStyle(juce::Slider::TextBoxBelow,false,82,20);s.setColour(juce::Slider::rotarySliderFillColourId,juce::Colour(0xffffc44d));};for(auto*s:{&freq,&gain,&q,&out})setup(*s);type.addItemList({"Bell","Low Cut","High Cut","Low Shelf","High Shelf","Notch","Band Pass"},1);for(auto*c:{(juce::Component*)&type,&freq,&gain,&q,&out,&on,&bypass})addAndMakeVisible(c);auto label=[&](juce::Label&x,const juce::String&t){x.setText(t,juce::dontSendNotification);x.setColour(juce::Label::textColourId,juce::Colours::lightgrey);x.setJustificationType(juce::Justification::centred);addAndMakeVisible(x);};label(fl,"FREQUENCY");label(gl,"GAIN");label(ql,"Q");label(ol,"OUTPUT");title.setText("JQ ONE   /   AUDIO TREE",juce::dontSendNotification);title.setColour(juce::Label::textColourId,juce::Colour(0xffffc44d));title.setFont(juce::Font(20,juce::Font::bold));addAndMakeVisible(title);selectBand(0);bya=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.parameters,"BYPASS",bypass);oa=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.parameters,"OUTPUT",out);startTimerHz(30);}
+void JQOneAudioProcessorEditor::selectBand(int i){selected=juce::jlimit(0,7,i);ta.reset();for(auto&a:sa)a.reset();ba.reset();ta=std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(proc.parameters,key(selected,"TYPE"),type);sa[0]=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.parameters,key(selected,"FREQ"),freq);sa[1]=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.parameters,key(selected,"GAIN"),gain);sa[2]=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.parameters,key(selected,"Q"),q);ba=std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc.parameters,key(selected,"ON"),on);if(graph)graph->repaint();}
+void JQOneAudioProcessorEditor::timerCallback(){graph->repaint();}
+void JQOneAudioProcessorEditor::paint(juce::Graphics&g){g.fillAll(juce::Colour(0xff17191f));g.setColour(juce::Colour(0xff30343d));g.drawHorizontalLine(58,16,(float)getWidth()-16);}
+void JQOneAudioProcessorEditor::resized(){title.setBounds(18,8,320,34);graph->setBounds(12,64,getWidth()-24,390);int y=468;type.setBounds(18,y,132,28);on.setBounds(158,y,100,28);bypass.setBounds(getWidth()-112,y,96,28);int ky=500;freq.setBounds(35,ky,112,92);gain.setBounds(170,ky,112,92);q.setBounds(305,ky,112,92);out.setBounds(getWidth()-145,ky,112,92);fl.setBounds(35,ky-18,112,16);gl.setBounds(170,ky-18,112,16);ql.setBounds(305,ky-18,112,16);ol.setBounds(getWidth()-145,ky-18,112,16);}
