@@ -1,0 +1,34 @@
+name: JQ ONE VST3 Builds
+on:
+  push:
+    paths:
+      - 'JQ-ONE/**'
+      - '.github/workflows/jq-one-build.yml'
+  pull_request:
+    paths:
+      - 'JQ-ONE/**'
+      - '.github/workflows/jq-one-build.yml'
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S JQ-ONE -B build -G "Visual Studio 17 2022" -A x64
+      - run: cmake --build build --config Release --target JQOne_VST3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JQ-ONE-Windows-VST3
+          path: build/JQOne_artefacts/Release/VST3
+          if-no-files-found: error
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S JQ-ONE -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - run: cmake --build build --config Release --target JQOne_VST3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JQ-ONE-macOS-Universal-VST3
+          path: build/JQOne_artefacts/Release/VST3
+          if-no-files-found: error
