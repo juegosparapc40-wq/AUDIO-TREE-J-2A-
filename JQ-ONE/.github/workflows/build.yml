@@ -1,0 +1,40 @@
+name: Build JQ ONE VST3
+
+on:
+  push:
+    paths:
+      - "JQ-ONE/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+    paths:
+      - "JQ-ONE/**"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            generator: "Visual Studio 17 2022"
+          - os: macos-14
+            name: macOS-Universal
+            generator: Xcode
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S JQ-ONE -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release
+      - name: Build VST3
+        run: cmake --build build --config Release --target JQOne_VST3
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: JQ-ONE-${{ matrix.name }}-VST3
+          path: |
+            build/JQOne_artefacts/Release/VST3
+            build/JQOne_artefacts/Release/VST3/**
+          if-no-files-found: error
