@@ -25,7 +25,7 @@ void JQOneAudioProcessor::updateFilters(){
  case HighCut:c=juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate,f,q);break;
  case LowShelf:c=juce::dsp::IIR::Coefficients<float>::makeLowShelf(sampleRate,f,q,gf);break;
  case HighShelf:c=juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate,f,q,gf);break;
- case Notch:c=juce::dsp::IIR::Coefficients<float>::makeNotchFilter(sampleRate,f,q);break;
+ case Notch:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,juce::Decibels::decibelsToGain(-24.0f));break;
  case BandPass:c=juce::dsp::IIR::Coefficients<float>::makeBandPass(sampleRate,f,q);break;
  default:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,gf);break;}
  for(auto& x:filters[(size_t)i])x.coefficients=c;
@@ -33,7 +33,7 @@ void JQOneAudioProcessor::updateFilters(){
 void JQOneAudioProcessor::pushSample(float x){if(fifoIndex==2048){analyse();fifoIndex=0;}fifo[(size_t)fifoIndex++]=x;}
 void JQOneAudioProcessor::analyse(){fftData.fill(0);std::copy(fifo.begin(),fifo.end(),fftData.begin());window.multiplyWithWindowingTable(fftData.data(),2048);fft.performFrequencyOnlyForwardTransform(fftData.data());for(int i=0;i<512;++i){float db=juce::Decibels::gainToDecibels(fftData[(size_t)i]/1024.0f,-90.0f);spectrum[(size_t)i].store(juce::jlimit(0.0f,1.0f,(db+90.0f)/90.0f));}}
 void JQOneAudioProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){juce::ScopedNoDenormals nd;int ch=juce::jmin(2,b.getNumChannels());
- if(parameters.getRawParameterValue("BYPASS")->load()<0.5f){updateFilters();for(int i=0;i<bandCount;++i)if(parameters.getRawParameterValue(pid(i,"ON"))->load()>0.5f)for(int c=0;c<ch;++c)filters[(size_t)i][(size_t)c].processSamples(b.getWritePointer(c),b.getNumSamples());b.applyGain(juce::Decibels::decibelsToGain(parameters.getRawParameterValue("OUTPUT")->load()));}
+ if(parameters.getRawParameterValue("BYPASS")->load()<0.5f){updateFilters();for(int i=0;i<bandCount;++i)if(parameters.getRawParameterValue(pid(i,"ON"))->load()>0.5f)for(int c=0;c<ch;++c)for(int n=0;n<b.getNumSamples();++n)b.setSample(c,n,filters[(size_t)i][(size_t)c].processSample(b.getSample(c,n)));b.applyGain(juce::Decibels::decibelsToGain(parameters.getRawParameterValue("OUTPUT")->load()));}
  for(int n=0;n<b.getNumSamples();++n){float x=0;for(int c=0;c<ch;++c)x+=b.getReadPointer(c)[n];pushSample(x/(float)juce::jmax(1,ch));}}
 juce::AudioProcessorEditor* JQOneAudioProcessor::createEditor(){return new JQOneAudioProcessorEditor(*this);}
 void JQOneAudioProcessor::getStateInformation(juce::MemoryBlock& d){auto s=parameters.copyState();std::unique_ptr<juce::XmlElement>x(s.createXml());copyXmlToBinary(*x,d);}
