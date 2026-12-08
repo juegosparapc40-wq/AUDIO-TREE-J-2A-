@@ -28,7 +28,7 @@ void JQOneAudioProcessor::updateFilters(){
  case Notch:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,juce::Decibels::decibelsToGain(-24.0f));break;
  case BandPass:c=juce::dsp::IIR::Coefficients<float>::makeBandPass(sampleRate,f,q);break;
  default:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,gf);break;}
- for(auto& x:filters[(size_t)i])x.coefficients=c;
+ for(auto& x:filters[(size_t)i])x.coefficients=c;last.frequency=f;last.gain=g;last.q=q;last.type=t;
  }}
 void JQOneAudioProcessor::pushSample(float x){if(fifoIndex==2048){analyse();fifoIndex=0;}fifo[(size_t)fifoIndex++]=x;}
 void JQOneAudioProcessor::analyse(){fftData.fill(0);std::copy(fifo.begin(),fifo.end(),fftData.begin());window.multiplyWithWindowingTable(fftData.data(),2048);fft.performFrequencyOnlyForwardTransform(fftData.data());for(int i=0;i<512;++i){float db=juce::Decibels::gainToDecibels(fftData[(size_t)i]/1024.0f,-90.0f);spectrum[(size_t)i].store(juce::jlimit(0.0f,1.0f,(db+90.0f)/90.0f));}}
