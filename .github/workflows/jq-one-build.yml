@@ -22,7 +22,7 @@ jobs:
           path: build/JQOne_artefacts/Release/VST3
           if-no-files-found: error
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S JQ-ONE -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
