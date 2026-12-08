@@ -25,7 +25,7 @@ void JQOneAudioProcessor::updateFilters(){
  case HighCut:c=juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate,f,q);break;
  case LowShelf:c=juce::dsp::IIR::Coefficients<float>::makeLowShelf(sampleRate,f,q,gf);break;
  case HighShelf:c=juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate,f,q,gf);break;
- case Notch:c=juce::dsp::IIR::Coefficients<float>::makeNotch(sampleRate,f,q);break;
+ case Notch:c=juce::dsp::IIR::Coefficients<float>::makeNotchFilter(sampleRate,f,q);break;
  case BandPass:c=juce::dsp::IIR::Coefficients<float>::makeBandPass(sampleRate,f,q);break;
  default:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,gf);break;}
  for(auto& x:filters[(size_t)i])x.coefficients=c;
