@@ -1,36 +1,30 @@
 # JQ ONE — AUDIO TREE
 
-JQ ONE is an original JUCE-based parametric equalizer project. It is designed as an independent product with its own name, code and visual identity, using a modern spectrum-EQ workflow as inspiration rather than copying proprietary assets or implementation.
+JQ ONE is an original JUCE 8 / C++17 parametric equalizer project.
 
-## Current foundation
+## Implemented source features
+- Eight independently enabled EQ bands.
+- Seven filter shapes: Bell, Low Cut (high-pass), High Cut (low-pass), Low Shelf, High Shelf, Notch and Band Pass.
+- Per-band frequency, gain, Q and shape parameters exposed to the host for automation.
+- Mono/stereo I/O, global bypass and output trim.
+- FFT-based live spectrum data.
+- Custom dark interface with draggable EQ nodes and rotary controls.
+- Host state save/restore through AudioProcessorValueTreeState.
+- VST3 target for Windows and macOS.
 
-- JUCE 8 / C++17
-- VST3 target for Windows and macOS
-- Eight functional parametric bell bands
-- Per-band frequency, gain, Q and enable parameters
-- Host parameter/state serialization
-- GitHub Actions build jobs for Windows and macOS
-
-## Build locally
-
-Install CMake and a supported C++ toolchain, then run:
+## Build
+CMake fetches JUCE 8.0.6 from its official repository.
 
 ```sh
 cmake -S JQ-ONE -B build
 cmake --build build --config Release --target JQOne_VST3
 ```
 
-JUCE is fetched by CMake from its upstream repository. The first configure requires network access.
+GitHub Actions is configured in the repository-root `.github/workflows/jq-one-build.yml`. Successful builds upload VST3 artifacts for Windows and macOS.
 
-## Roadmap
+## Not yet implemented / not yet verified
+This is an advanced development build, not yet a commercial-grade, feature-equivalent replacement for FabFilter Pro-Q 4. The displayed combined response is a visual approximation; it is not a calibrated transfer-function plot. DSP coefficient changes currently occur at audio-block boundaries and need smoothing/crossfades and listening validation.
 
-- Custom interactive frequency-response graph and spectrum analyzer
-- Additional filter shapes (low/high cut, shelves, notch and band-pass)
-- Per-band solo/bypass and stereo channel modes
-- A/B comparison, undo/redo, input/output metering and preset management
-- Natural Phase and Linear Phase modes, subject to proper DSP design and validation
-- AAX format in a later phase, requiring the Avid AAX SDK and its licensing/setup requirements
+Still planned: solo per band, dedicated Left/Right and Mid/Side modes, true A/B snapshots, undo/redo, preset browser, input/output meters, Natural Phase and Linear Phase processing, and AAX support. AAX requires the Avid AAX SDK and separate developer setup. Pro Tools does not load VST3 natively.
 
-## Important
-
-The current build is an initial functional DSP foundation, not a feature-equivalent replacement for commercial equalizers. Builds must pass CI and be tested in each target DAW before being described as production-ready.
+The project uses its own code and identity; no FabFilter code, artwork or proprietary assets are included.
