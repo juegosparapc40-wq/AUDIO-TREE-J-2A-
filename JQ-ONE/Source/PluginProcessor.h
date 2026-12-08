@@ -22,7 +22,7 @@ public:
  float getSpectrumValue(int i) const noexcept{return spectrum[(size_t)juce::jlimit(0,511,i)].load();}
 private:
  using Pair=std::array<juce::dsp::IIR::Filter<float>,2>;
- std::array<Pair,bandCount> filters; std::array<std::atomic<float>,512> spectrum{};
+ struct BandCache { float frequency=-1.0f, gain=999.0f, q=-1.0f; int type=-1; };\n std::array<Pair,bandCount> filters; std::array<BandCache,bandCount> cache{}; std::array<std::atomic<float>,512> spectrum{};
  juce::dsp::FFT fft{11}; juce::dsp::WindowingFunction<float> window{2048,juce::dsp::WindowingFunction<float>::hann};
  std::array<float,2048> fifo{}; std::array<float,4096> fftData{}; int fifoIndex=0; double sampleRate=44100.0;
  void updateFilters(); void pushSample(float); void analyse();
