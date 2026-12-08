@@ -14,7 +14,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout JQOneAudioProcessor::createP
  l.add(std::make_unique<juce::AudioParameterFloat>("OUTPUT","Output",juce::NormalisableRange<float>(-24,12,0.01f),0));
  return l;
 }
-void JQOneAudioProcessor::prepareToPlay(double sr,int block){sampleRate=sr;juce::dsp::ProcessSpec s{sr,(juce::uint32)juce::jmax(1,block),(juce::uint32)getTotalNumOutputChannels()};for(auto& p:filters)for(auto& f:p){f.reset();f.prepare(s);}fifoIndex=0;updateFilters();}
+void JQOneAudioProcessor::prepareToPlay(double sr,int block){sampleRate=sr;juce::dsp::ProcessSpec s{sr,(juce::uint32)juce::jmax(1,block),(juce::uint32)getTotalNumOutputChannels()};for(auto& p:filters)for(auto& f:p){f.reset();f.prepare(s);}for(auto& c:cache)c=BandCache{};fifoIndex=0;fifo.fill(0.0f);fftData.fill(0.0f);updateFilters();}
 void JQOneAudioProcessor::releaseResources(){for(auto& p:filters)for(auto& f:p)f.reset();}
 bool JQOneAudioProcessor::isBusesLayoutSupported(const BusesLayout& b)const{auto o=b.getMainOutputChannelSet();return(o==juce::AudioChannelSet::mono()||o==juce::AudioChannelSet::stereo())&&o==b.getMainInputChannelSet();}
 void JQOneAudioProcessor::updateFilters(){
