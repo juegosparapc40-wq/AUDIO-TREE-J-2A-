@@ -18,18 +18,28 @@ void JQOneAudioProcessor::prepareToPlay(double sr,int block){sampleRate=sr;juce:
 void JQOneAudioProcessor::releaseResources(){for(auto& p:filters)for(auto& f:p)f.reset();}
 bool JQOneAudioProcessor::isBusesLayoutSupported(const BusesLayout& b)const{auto o=b.getMainOutputChannelSet();return(o==juce::AudioChannelSet::mono()||o==juce::AudioChannelSet::stereo())&&o==b.getMainInputChannelSet();}
 void JQOneAudioProcessor::updateFilters(){
- for(int i=0;i<bandCount;++i){float f=juce::jlimit(20.0f,(float)(sampleRate*0.49),parameters.getRawParameterValue(pid(i,"FREQ"))->load());
- float g=parameters.getRawParameterValue(pid(i,"GAIN"))->load(),q=parameters.getRawParameterValue(pid(i,"Q"))->load();
- int t=(int)parameters.getRawParameterValue(pid(i,"TYPE"))->load();auto gf=juce::Decibels::decibelsToGain(g);juce::dsp::IIR::Coefficients<float>::Ptr c;
- switch(t){case LowCut:c=juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate,f,q);break;
- case HighCut:c=juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate,f,q);break;
- case LowShelf:c=juce::dsp::IIR::Coefficients<float>::makeLowShelf(sampleRate,f,q,gf);break;
- case HighShelf:c=juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate,f,q,gf);break;
- case Notch:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,juce::Decibels::decibelsToGain(-24.0f));break;
- case BandPass:c=juce::dsp::IIR::Coefficients<float>::makeBandPass(sampleRate,f,q);break;
- default:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,gf);break;}
- for(auto& x:filters[(size_t)i])x.coefficients=c;last.frequency=f;last.gain=g;last.q=q;last.type=t;
- }}
+ for(int i=0;i<bandCount;++i){
+  float f=juce::jlimit(20.0f,(float)(sampleRate*0.49),parameters.getRawParameterValue(pid(i,"FREQ"))->load());
+  float g=parameters.getRawParameterValue(pid(i,"GAIN"))->load();
+  float q=parameters.getRawParameterValue(pid(i,"Q"))->load();
+  int t=(int)parameters.getRawParameterValue(pid(i,"TYPE"))->load();
+  auto& last=cache[(size_t)i];
+  if(f==last.frequency&&g==last.gain&&q==last.q&&t==last.type) continue;
+  auto gf=juce::Decibels::decibelsToGain(g);
+  juce::dsp::IIR::Coefficients<float>::Ptr c;
+  switch(t){
+   case LowCut:c=juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate,f,q);break;
+   case HighCut:c=juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate,f,q);break;
+   case LowShelf:c=juce::dsp::IIR::Coefficients<float>::makeLowShelf(sampleRate,f,q,gf);break;
+   case HighShelf:c=juce::dsp::IIR::Coefficients<float>::makeHighShelf(sampleRate,f,q,gf);break;
+   case Notch:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,juce::Decibels::decibelsToGain(-24.0f));break;
+   case BandPass:c=juce::dsp::IIR::Coefficients<float>::makeBandPass(sampleRate,f,q);break;
+   default:c=juce::dsp::IIR::Coefficients<float>::makePeakFilter(sampleRate,f,q,gf);break;
+  }
+  for(auto& filter:filters[(size_t)i]) filter.coefficients=c;
+  last.frequency=f;last.gain=g;last.q=q;last.type=t;
+ }
+}
 void JQOneAudioProcessor::pushSample(float x){if(fifoIndex==2048){analyse();fifoIndex=0;}fifo[(size_t)fifoIndex++]=x;}
 void JQOneAudioProcessor::analyse(){fftData.fill(0);std::copy(fifo.begin(),fifo.end(),fftData.begin());window.multiplyWithWindowingTable(fftData.data(),2048);fft.performFrequencyOnlyForwardTransform(fftData.data());for(int i=0;i<512;++i){float db=juce::Decibels::gainToDecibels(fftData[(size_t)i]/1024.0f,-90.0f);spectrum[(size_t)i].store(juce::jlimit(0.0f,1.0f,(db+90.0f)/90.0f));}}
 void JQOneAudioProcessor::processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer&){juce::ScopedNoDenormals nd;int ch=juce::jmin(2,b.getNumChannels());
